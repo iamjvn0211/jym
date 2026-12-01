@@ -3295,6 +3295,12 @@ svg.chart .wb.n.c-good { fill: #17A06A; }
     if ((x.m | 0) > 1 && (x.m | 0) <= 60) o.m = x.m | 0;
     return ok && o.n ? o : null;
   }
+  // Jan asked to remove the sticky rice ingredients he added before 1 December 2026. One added later stays.
+  function notOldSticky(x) {
+    if (!/sticky\s*rice/i.test(x.n)) return true;
+    var t = /^u[0-9a-z]+$/.test(x.id) ? parseInt(x.id.slice(1, -3), 36) : 0;
+    return t > Date.parse('2026-12-01T20:30:00+01:00');
+  }
   function cleanFood(x) {
     if (!x || typeof x.n !== 'string' || typeof x.id !== 'string' || !/^u[a-z0-9]{1,20}$/.test(x.id)) return null;
     var cat = FCATS.filter(function (c) { return c.k === x.cat; })[0], unit = x.unit === 'ml' || x.unit === 'piece' || x.unit === 'serving' ? x.unit : 'g';
@@ -3420,7 +3426,7 @@ svg.chart .wb.n.c-good { fill: #17A06A; }
       var h = src.hist[k];
       if (/^\d{4}-\d{2}-\d{2}$/.test(k) && h && +h.s >= 0 && +h.s <= 1 && +h.m >= 0 && +h.m < 100) hs[k] = { s: +h.s, m: h.m | 0, k: Math.max(0, +h.k || 0), p: Math.max(0, +h.p || 0) };
     });
-    nutri = { days: nd, hist: hs, custom: Array.isArray(src.custom) ? src.custom.slice(0, 40).map(cleanFood).filter(Boolean) : [] };
+    nutri = { days: nd, hist: hs, custom: Array.isArray(src.custom) ? src.custom.slice(0, 40).map(cleanFood).filter(Boolean).filter(notOldSticky) : [] };
   }
 
   function bar(v, max, label) {
