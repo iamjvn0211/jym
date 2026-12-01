@@ -912,6 +912,17 @@ svg.chart .wb.n.c-good { fill: #17A06A; }
 .lhero { background: linear-gradient(135deg, var(--brand), #3A2350); }
 .fl-supp { --c: #4655C8; --d: #3442A8; }
 .flegend .lp { background: linear-gradient(90deg, #D9432E, #B26F00, #0F8A5A, #6B4DF0, #4655C8, #C2257A); }
+
+/* Workout is the main action: a raised round button in the middle of the tab bar. */
+.tabbar { overflow: visible; }
+.tab[data-hero] { position: relative; color: var(--ink); }
+.tab[data-hero] svg { width: 30px; height: 30px; box-sizing: content-box; padding: 15px; margin-top: -30px; margin-bottom: 2px; border-radius: 50%; background: var(--wm); border: 5px solid var(--surface); box-shadow: 0 8px 18px rgba(238, 42, 98, .38); transition: background .2s, box-shadow .2s, transform .15s; }
+.tab[data-hero] svg g { fill: #fff; }
+.tab[data-hero]:active svg { transform: scale(.94); }
+.tab[data-hero][aria-selected="true"] { color: var(--acc); }
+.tab[data-hero][aria-selected="true"] svg { background: var(--brand); box-shadow: 0 0 0 4px var(--acc-a), 0 8px 18px rgba(21, 26, 51, .35); }
+.tab[data-hero][aria-selected="true"] svg g { fill: var(--wm); }
+@media (prefers-reduced-motion: reduce) { .tab[data-hero] svg { transition: none; } }
 </style>
 </head>
 <body>
@@ -1048,11 +1059,11 @@ svg.chart .wb.n.c-good { fill: #17A06A; }
     <button type="button" class="tab" role="tab" id="tab-welcome" aria-controls="panel-welcome" aria-selected="false" tabindex="-1" data-act="tab" data-id="welcome">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.8 2.6 10.9c-.5.4-.2 1.3.5 1.3H4.6V20a1.6 1.6 0 0 0 1.6 1.6H9.5v-6h5v6h3.3A1.6 1.6 0 0 0 19.4 20v-7.8h1.5c.7 0 1-.9.5-1.3z"/></svg>Home
     </button>
-    <button type="button" class="tab" role="tab" id="tab-workout" aria-controls="panel-workout" aria-selected="true" data-act="tab" data-id="workout">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="7.5" y="10.6" width="9" height="2.8" rx="1.4"/><rect x="4.6" y="7.2" width="3.4" height="9.6" rx="1.5"/><rect x="16" y="7.2" width="3.4" height="9.6" rx="1.5"/><rect x="1.6" y="9.4" width="3" height="5.2" rx="1.2"/><rect x="19.4" y="9.4" width="3" height="5.2" rx="1.2"/></g></svg>Workout
-    </button>
     <button type="button" class="tab" role="tab" id="tab-progress" aria-controls="panel-progress" aria-selected="false" tabindex="-1" data-act="tab" data-id="progress">
       <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><path d="M6.5 3.5h11v6a5.5 5.5 0 0 1-11 0z"/><path d="M6.5 5H3.8c0 3.2 1.4 4.8 3.4 5.2M17.5 5h2.7c0 3.2-1.4 4.8-3.4 5.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="10.6" y="14.6" width="2.8" height="3.4"/><rect x="7.6" y="17.6" width="8.8" height="3" rx="1.3"/></g></svg>Progress
+    </button>
+    <button type="button" class="tab" role="tab" id="tab-workout" data-hero="1" aria-controls="panel-workout" aria-selected="true" data-act="tab" data-id="workout">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="7.5" y="10.6" width="9" height="2.8" rx="1.4"/><rect x="4.6" y="7.2" width="3.4" height="9.6" rx="1.5"/><rect x="16" y="7.2" width="3.4" height="9.6" rx="1.5"/><rect x="1.6" y="9.4" width="3" height="5.2" rx="1.2"/><rect x="19.4" y="9.4" width="3" height="5.2" rx="1.2"/></g></svg>Workout
     </button>
     <button type="button" class="tab" role="tab" id="tab-nutrition" aria-controls="panel-nutrition" aria-selected="false" tabindex="-1" data-act="tab" data-id="nutrition">
       <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><path d="M12 7.6C10 5.8 5.6 7 5.6 12.2c0 4.6 3.3 8 5.4 7.2.6-.2 1.4-.2 2 0 2.1.8 5.4-2.6 5.4-7.2 0-5.2-4.4-6.4-6.4-4.6z"/><path d="M12 7C12 4.3 13.6 2.6 16 2.4c0 2.6-1.6 4.3-4 4.6z"/></g></svg>Nutrition
@@ -4645,7 +4656,7 @@ svg.chart .wb.n.c-good { fill: #17A06A; }
   });
 
   /* ---------- tabs ---------- */
-  var TABS = ['welcome', 'workout', 'progress', 'nutrition', 'settings'];
+  var TABS = ['welcome', 'progress', 'workout', 'nutrition', 'settings'];
   var tab = 'welcome';
   function hashTab() {
     var h = '';
