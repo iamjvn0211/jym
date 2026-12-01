@@ -2910,9 +2910,11 @@ svg.chart .wb.n.c-good { fill: #17A06A; }
   function reward(a, k) {
     var dn = done[k] || {};
     if (isBonus(a)) { toast('Bonus done. About +' + round5(kcalFor(a)) + ' kcal extra.'); return true; }
-    var calDay = planDay(k, a.day);
+    // a.day is the plan day. Find the calendar day it is shown on this week (they differ after a swap).
+    var calDay = a.day;
+    for (var c = 0; c < 7; c++) if (planDay(k, c) === a.day) { calDay = c; break; }
     var dayActs = rowsOn(k, calDay).filter(function (x) { return !isBonus(x); });
-    if (!dayActs.every(function (x) { return dn[x.id]; })) return false;
+    if (!dayActs.length || !dayActs.every(function (x) { return dn[x.id]; })) return false;
     var ck = k + '|' + calDay;
     if (cel[ck]) { toast('Session already counted for this day. It only counts once.'); return true; }
     cel[ck] = 1;
@@ -3735,8 +3737,8 @@ svg.chart .wb.n.c-good { fill: #17A06A; }
     rowsOn(iso(todayMon), todayIdx).forEach(function (a) { if (!isBonus(a)) { tcount++; if ((done[iso(todayMon)] || {})[a.id]) tdone++; } });
     html += '<div class="todaycard"><div class="tt">Today · ' + dnames[todayIdx] + '</div><div class="line" style="margin:0">' +
       (tdy.planned ? ((tm[iso(todayMon) + '|' + todayIdx] || {}).m ? hm(tm[iso(todayMon) + '|' + todayIdx].m) + ' actual' : hm(tdy.planned) + ' planned') + ' · ' + tdone + ' of ' + tcount + ' done' : bonusToday ? 'Bonus day. Optional, but it earns extra credit.' : 'Rest day. Keep it light and eat enough protein.') + '</div>' +
-      (tdy.planned ? '<div class="tbar"><i style="width:' + Math.round(tcount ? tdone / tcount * 100 : 0) + '%"></i></div><button type="button" class="primary" data-act="today">Open today\'s workout</button>'
-        : bonusToday ? '<button type="button" class="primary" data-act="today">See the bonus options</button>' : '') + '</div>';
+      (tdy.planned ? '<div class="tbar"><i style="width:' + Math.round(tcount ? tdone / tcount * 100 : 0) + '%"></i></div>'
+        : '') + '</div>';
 
     // star rating
     var allMin = 0, allDays = 0, allBonus = 0;
