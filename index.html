@@ -942,6 +942,16 @@ body::after { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-ev
   background: var(--surface) !important; -webkit-backdrop-filter: blur(26px) saturate(180%) !important; backdrop-filter: blur(26px) saturate(180%) !important; box-shadow: 0 12px 34px rgba(21,26,51,.18), inset 0 1px 0 rgba(255,255,255,.6); padding-bottom: 6px; }
 .tab[data-hero] svg { border-color: rgba(255,255,255,.9); box-shadow: 0 8px 22px rgba(255,61,110,.45), inset 0 2px 0 rgba(255,255,255,.35); background: linear-gradient(160deg, #FF6E93, #EE2A62); }
 .wcard .wct { background-image: linear-gradient(180deg, rgba(255,255,255,.18), transparent); }
+
+/* Home: no outer box, only tiles. Each loose section becomes its own glass tile with room around the text. */
+#panel-welcome > .panel { background: transparent !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; padding: 0 !important; }
+#welcome > div:not([class]) { background: var(--surface); border: 1px solid var(--gl-b); border-radius: 22px; padding: 16px 16px 14px;
+  -webkit-backdrop-filter: blur(22px) saturate(170%); backdrop-filter: blur(22px) saturate(170%); box-shadow: var(--gl-sh), inset 0 1px 0 rgba(255,255,255,.55); }
+#welcome > div:not([class]) > .panel, #welcome > div:not([class]) .panel { background: transparent !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; padding: 0 !important; }
+#welcome .eqcard { border-radius: 22px; }
+#welcome > div:not([class]) .eqcard { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; border-radius: 0 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+#welcome > div:not([class]) .rows { border-top: 1px solid var(--line); }
+#welcome > .eqcard { padding: 16px 16px 14px !important; background: var(--surface) !important; border-radius: 22px !important; }
 </style>
 </head>
 <body>
