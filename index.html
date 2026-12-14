@@ -923,6 +923,25 @@ svg.chart .wb.n.c-good { fill: #17A06A; }
 .tab[data-hero][aria-selected="true"] svg { background: var(--brand); box-shadow: 0 0 0 4px var(--acc-a), 0 8px 18px rgba(21, 26, 51, .35); }
 .tab[data-hero][aria-selected="true"] svg g { fill: var(--wm); }
 @media (prefers-reduced-motion: reduce) { .tab[data-hero] svg { transition: none; } }
+
+/* ===== GLASS LOOK: frosted cards over soft indigo and sky-blue light ===== */
+:root { --surface: rgba(255,255,255,.46); --line: rgba(255,255,255,.75); --gl-b: rgba(255,255,255,.85); --gl-sh: 0 8px 28px rgba(21,26,51,.10); --bg: #EEF0F7; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --surface: rgba(30,35,64,.52); --line: rgba(255,255,255,.10); --gl-b: rgba(255,255,255,.12); --gl-sh: 0 10px 30px rgba(0,0,0,.35); --bg: #0B0E1C; } }
+html { background: var(--bg) !important; } body { background: transparent !important; }
+body::after { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-events: none;
+  background: radial-gradient(40% 30% at 16% 10%, rgba(70,85,200,.42), transparent 70%),
+              radial-gradient(42% 34% at 90% 30%, rgba(90,170,255,.34), transparent 70%),
+              radial-gradient(40% 30% at 25% 78%, rgba(140,120,240,.30), transparent 70%),
+              radial-gradient(30% 22% at 88% 90%, rgba(255,61,110,.18), transparent 70%);
+  filter: blur(10px); }
+.panel, #panel-welcome .rings, #panel-welcome .todaycard, .todaycard, .daybtn, .lcard, .lvcard, .dc, .fl .dc, .wchip, .speech, #nudge .nc, .fxcard, .iconbtn, .fpick, form, .mile.lock {
+  -webkit-backdrop-filter: blur(22px) saturate(170%); backdrop-filter: blur(22px) saturate(170%);
+  border: 1px solid var(--gl-b) !important; box-shadow: var(--gl-sh), inset 0 1px 0 rgba(255,255,255,.55) !important; }
+.panel { border-radius: 26px !important; }
+.tabbar { left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); border-radius: 28px; border: 1px solid var(--gl-b) !important;
+  background: var(--surface) !important; -webkit-backdrop-filter: blur(26px) saturate(180%) !important; backdrop-filter: blur(26px) saturate(180%) !important; box-shadow: 0 12px 34px rgba(21,26,51,.18), inset 0 1px 0 rgba(255,255,255,.6); padding-bottom: 6px; }
+.tab[data-hero] svg { border-color: rgba(255,255,255,.9); box-shadow: 0 8px 22px rgba(255,61,110,.45), inset 0 2px 0 rgba(255,255,255,.35); background: linear-gradient(160deg, #FF6E93, #EE2A62); }
+.wcard .wct { background-image: linear-gradient(180deg, rgba(255,255,255,.18), transparent); }
 </style>
 </head>
 <body>
@@ -3904,6 +3923,11 @@ svg.chart .wb.n.c-good { fill: #17A06A; }
           plan.splice(at < 0 ? plan.length : at, 0, r);
         });
       }
+      // Typo fix in Jan's own plan rows: "holed" should read "holes".
+      plan.forEach(function (a) {
+        if (a.name) a.name = a.name.replace(/\bholed\b/g, 'holes').replace(/\bHoled\b/g, 'Holes');
+        if (a.detail) a.detail = a.detail.replace(/\bholed\b/g, 'holes').replace(/\bHoled\b/g, 'Holes');
+      });
       // Plan version 14 replaced every stretch with one routine on all seven days from the week of 23 November.
       if (!legacy && (data.pv | 0) < 14) {
         plan.forEach(function (a) { if (OLDSTRETCH[a.name] && a.bonus && a.cat === 'mob' && !a.from && !a.to) a.to = STRETCH_FROM; });
