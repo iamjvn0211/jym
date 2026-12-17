@@ -5068,7 +5068,20 @@ body::after { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-ev
 
 <script>
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
-  window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  window.addEventListener('load', function () {
+    var hadCtrl = !!navigator.serviceWorker.controller, reloaded = false;
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+      // An iPhone often wakes the app instead of reopening it: look for a new version every time it comes back.
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') reg.update().catch(function () {}); });
+      setInterval(function () { reg.update().catch(function () {}); }, 30 * 60 * 1000);
+    }).catch(function () {});
+    // A new version took over: reload once so it shows straight away (not on the first install).
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!hadCtrl || reloaded) return; reloaded = true;
+      try { save(); } catch (e) {}
+      location.reload();
+    });
+  });
 }
 </script>
 
