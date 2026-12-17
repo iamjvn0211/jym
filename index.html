@@ -952,6 +952,21 @@ body::after { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-ev
 #welcome > div:not([class]) .eqcard { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; border-radius: 0 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 #welcome > div:not([class]) .rows { border-top: 1px solid var(--line); }
 #welcome > .eqcard { padding: 16px 16px 14px !important; background: var(--surface) !important; border-radius: 22px !important; }
+
+/* ===== NUTRITION: depth carousel lanes, one colour family (ink cards, watermelon accent) ===== */
+.fl, .fl-main, .fl-side, .fl-veg, .fl-sauce, .fl-supp, .fl-cheat { --c: var(--brand) !important; --d: var(--acc) !important; }
+.fl .lanehead b { color: var(--ink) !important; }
+.fl .fm i:nth-child(1) { background: var(--wm) !important; }
+.fl .dm b { color: var(--acc) !important; }
+.flegend .lp { background: var(--wm) !important; }
+.fl .lane { perspective: 900px; scroll-snap-type: x mandatory; padding: 18px calc(50% - 74px) 26px !important; margin: 0 -18px !important; gap: 0 !important; }
+.fl .dc { flex: 0 0 148px !important; scroll-snap-align: center !important; transform-origin: center center; transition: transform .25s ease, opacity .25s ease, filter .25s ease; margin: 0 -10px; }
+.fl .dc.ctr { box-shadow: 0 16px 34px rgba(21, 26, 51, .22), inset 0 0 0 1px rgba(255, 255, 255, .8) !important; }
+.fl .dc.sel { box-shadow: 0 0 0 2px var(--acc), 0 16px 34px rgba(238, 42, 98, .25) !important; }
+.fl .dots { display: flex; gap: 5px; justify-content: center; margin: -8px 0 4px; }
+.fl .dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--line); transition: width .2s, background .2s; }
+.fl .dots i.on { width: 18px; background: var(--acc); }
+@media (prefers-reduced-motion: reduce) { .fl .dc { transition: none; } }
 </style>
 </head>
 <body>
@@ -4986,5 +5001,55 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
   window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
 }
 </script>
-</body>
+
+<script>
+/* Depth carousel for the Nutrition lanes: the card in the middle is big and sharp, its neighbours turn away and fade. */
+(function () {
+  var SAVED = {};
+  function depth(lane) {
+    var r = lane.getBoundingClientRect(); if (!r.width) return;
+    var cx = r.left + r.width / 2, best = 0, bd = 1e9;
+    lane.querySelectorAll('.dc').forEach(function (c, i) {
+      var b = c.getBoundingClientRect(), d = (b.left + b.width / 2 - cx) / b.width, a = Math.min(Math.abs(d), 2.2);
+      c.style.transform = 'translateZ(' + (-a * 70) + 'px) rotateY(' + Math.max(-50, Math.min(50, -d * 32)) + 'deg) scale(' + (1.12 - a * 0.2) + ')';
+      c.style.opacity = String(Math.max(.35, 1 - a * .32));
+      c.style.filter = a > .6 ? 'blur(' + ((a - .6) * 1.6).toFixed(1) + 'px) saturate(.8)' : 'none';
+      c.style.zIndex = String(100 - Math.round(a * 10));
+      c.classList.toggle('ctr', a < .5);
+      if (Math.abs(d) < bd) { bd = Math.abs(d); best = i; }
+    });
+    lane._best = best; if (lane.parentNode.className) SAVED[lane.parentNode.className] = best;
+    var dots = lane.parentNode.querySelector('.dots');
+    if (dots) dots.querySelectorAll('i').forEach(function (x, i) { x.classList.toggle('on', i === best); });
+  }
+  function setup() {
+    document.querySelectorAll('.fl .lane').forEach(function (l) {
+      var cards = l.querySelectorAll('.dc'), n = cards.length, fl = l.parentNode, dots = fl.querySelector('.dots');
+      if (!l.dataset.dp) {
+        l.dataset.dp = '1';
+        var raf = 0;
+        l.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(function () { raf = 0; depth(l); }); }, { passive: true });
+        l.addEventListener('click', function (e) {
+          var c = e.target.closest && e.target.closest('.dc'); if (!c || !l.contains(c)) return;
+          l.scrollTo({ left: c.offsetLeft - (l.clientWidth - c.offsetWidth) / 2, behavior: 'smooth' });
+        });
+      }
+      if (!dots || dots.children.length !== n) {
+        if (!dots) { dots = document.createElement('div'); dots.className = 'dots'; }
+        dots.innerHTML = new Array(n + 1).join('<i></i>');
+      }
+      if (dots.previousElementSibling !== l) l.insertAdjacentElement('afterend', dots);
+      if (!l.dataset.init && l.clientWidth) { l.dataset.init = '1'; var sv = SAVED[fl.className]; var c0 = l.querySelector('.dc.sel') || cards[sv != null ? Math.min(sv, n - 1) : Math.min(1, n - 1)]; if (c0) l.scrollLeft = c0.offsetLeft - (l.clientWidth - c0.offsetWidth) / 2; }
+      depth(l);
+    });
+  }
+  var pend = 0;
+  function later() { if (!pend) pend = setTimeout(function () { pend = 0; setup(); }, 40); }
+  var host = document.getElementById('nutrition') || document.body;
+  new MutationObserver(function (m) { for (var i = 0; i < m.length; i++) if (!(m[i].target.classList && m[i].target.classList.contains('dots'))) { later(); return; } }).observe(host, { childList: true, subtree: true });
+  window.addEventListener('resize', later);
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#tab-nutrition')) setTimeout(setup, 60); });
+  setTimeout(setup, 300);
+})();
+</script></body>
 </html>
