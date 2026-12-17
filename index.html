@@ -967,6 +967,13 @@ body::after { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-ev
 .fl .dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--line); transition: width .2s, background .2s; }
 .fl .dots i.on { width: 18px; background: var(--acc); }
 @media (prefers-reduced-motion: reduce) { .fl .dc { transition: none; } }
+
+/* Smooth carousel: the GPU moves the cards, no transitions fighting the finger, no blur or glass per card. */
+.fl .dc { transition: box-shadow .2s ease !important; will-change: transform, opacity; -webkit-backface-visibility: hidden; backface-visibility: hidden; filter: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: var(--surface-solid, #fff) !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .fl .dc { background: #1D2240 !important; } }
+:root[data-theme="dark"] .fl .dc { background: #1D2240 !important; }
+.fl .lane { transform: translateZ(0); contain: layout paint; }
 </style>
 </head>
 <body>
@@ -5007,24 +5014,31 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
 (function () {
   var SAVED = {};
   function depth(lane) {
-    var r = lane.getBoundingClientRect(); if (!r.width) return;
-    var cx = r.left + r.width / 2, best = 0, bd = 1e9;
-    lane.querySelectorAll('.dc').forEach(function (c, i) {
-      var b = c.getBoundingClientRect(), d = (b.left + b.width / 2 - cx) / b.width, a = Math.min(Math.abs(d), 2.2);
-      c.style.transform = 'translateZ(' + (-a * 70) + 'px) rotateY(' + Math.max(-50, Math.min(50, -d * 32)) + 'deg) scale(' + (1.12 - a * 0.2) + ')';
-      c.style.opacity = String(Math.max(.35, 1 - a * .32));
-      c.style.filter = a > .6 ? 'blur(' + ((a - .6) * 1.6).toFixed(1) + 'px) saturate(.8)' : 'none';
-      c.style.zIndex = String(100 - Math.round(a * 10));
-      c.classList.toggle('ctr', a < .5);
+    // Positions come from the layout (offsetLeft), never from the transformed boxes, so the cards do not feed back on themselves.
+    var cards = lane._cards || (lane._cards = lane.querySelectorAll('.dc'));
+    if (!cards.length || !lane.clientWidth) return;
+    if (!lane._pos) lane._pos = Array.prototype.map.call(cards, function (c) { return [c.offsetLeft + c.offsetWidth / 2, c.offsetWidth]; });
+    var cx = lane.scrollLeft + lane.clientWidth / 2, best = 0, bd = 1e9;
+    for (var i = 0; i < cards.length; i++) {
+      var c = cards[i], d = (lane._pos[i][0] - cx) / lane._pos[i][1], a = Math.min(Math.abs(d), 2.2);
+      c.style.transform = 'translate3d(0,0,' + (-a * 70).toFixed(1) + 'px) rotateY(' + Math.max(-50, Math.min(50, -d * 32)).toFixed(1) + 'deg) scale(' + (1.12 - a * 0.2).toFixed(3) + ')';
+      c.style.opacity = Math.max(.4, 1 - a * .3).toFixed(2);
+      var z = String(100 - Math.round(a * 10)); if (c.style.zIndex !== z) c.style.zIndex = z;
       if (Math.abs(d) < bd) { bd = Math.abs(d); best = i; }
-    });
-    lane._best = best; if (lane.parentNode.className) SAVED[lane.parentNode.className] = best;
-    var dots = lane.parentNode.querySelector('.dots');
-    if (dots) dots.querySelectorAll('i').forEach(function (x, i) { x.classList.toggle('on', i === best); });
+    }
+    if (lane._best !== best) {
+      if (lane._best != null && cards[lane._best]) cards[lane._best].classList.remove('ctr');
+      cards[best].classList.add('ctr');
+      lane._best = best; if (lane.parentNode.className) SAVED[lane.parentNode.className] = best;
+      var dots = lane.parentNode.querySelector('.dots');
+      if (dots) for (var j = 0; j < dots.children.length; j++) dots.children[j].classList.toggle('on', j === best);
+    }
   }
   function setup() {
     document.querySelectorAll('.fl .lane').forEach(function (l) {
       var cards = l.querySelectorAll('.dc'), n = cards.length, fl = l.parentNode, dots = fl.querySelector('.dots');
+      l._cards = cards; l._pos = null; l._best = null;
+      for (var k = 0; k < n; k++) cards[k].classList.remove('ctr');
       if (!l.dataset.dp) {
         l.dataset.dp = '1';
         var raf = 0;
@@ -5047,7 +5061,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
   function later() { if (!pend) pend = setTimeout(function () { pend = 0; setup(); }, 40); }
   var host = document.getElementById('nutrition') || document.body;
   new MutationObserver(function (m) { for (var i = 0; i < m.length; i++) if (!(m[i].target.classList && m[i].target.classList.contains('dots'))) { later(); return; } }).observe(host, { childList: true, subtree: true });
-  window.addEventListener('resize', later);
+  window.addEventListener('resize', function () { document.querySelectorAll('.fl .lane').forEach(function (l) { l._pos = null; }); later(); });
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#tab-nutrition')) setTimeout(setup, 60); });
   setTimeout(setup, 300);
 })();
