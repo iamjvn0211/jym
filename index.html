@@ -974,6 +974,24 @@ body::after { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-ev
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .fl .dc { background: #1D2240 !important; } }
 :root[data-theme="dark"] .fl .dc { background: #1D2240 !important; }
 .fl .lane { transform: translateZ(0); contain: layout paint; }
+
+/* Streak freeze */
+.wcard.frz .wct { background: linear-gradient(135deg, #5AA9E6, #4655C8) !important; }
+.frzban { background: rgba(90, 169, 230, .14) !important; border-color: rgba(90, 169, 230, .45) !important; }
+.frzban svg, .frzrow svg, .frzadd svg { color: #3B8FD6; fill: none; }
+.frzadd { display: inline-flex; align-items: center; gap: 8px; }
+.frzadd svg { width: 18px; height: 18px; color: currentColor; }
+.frzform { margin-top: 8px; }
+.frzform input[type="date"] { min-height: 44px; }
+.frzbtns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.frzlist { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.frzrow { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(90, 169, 230, .12); border: 1px solid rgba(90, 169, 230, .35); }
+.frzrow svg { width: 20px; height: 20px; flex: none; }
+.frzrow span { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.frzrow em { font-style: normal; font-size: 12.5px; color: var(--muted); }
+.frzrow.past { opacity: .6; }
+.frztag { display: inline-flex; align-items: center; gap: 6px; font-size: 18px; color: #3B8FD6; }
+.frztag svg { width: 22px; height: 22px; }
 </style>
 </head>
 <body>
@@ -1910,13 +1928,19 @@ body::after { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-ev
   // Joker days: jok['weekKey|calendarDay'] = 1. Two per calendar month. A joker day drops out of every target
   // (streaks, perfect week, stars, reminders) but earns nothing, and its calorie target is a rest day's.
   var jok = {}, JOK_MAX = 2;
-  function jokOn(k, i) { return !!jok[k + '|' + i]; }
-  function jokPd(k) { var m = {}; for (var c = 0; c < 7; c++) if (jok[k + '|' + c]) m[planDay(k, c)] = 1; return m; }
+  // Streak freeze: date ranges (holidays, no gym access). A frozen day drops out of every target like a joker day,
+  // and a week that is frozen all the way through neither adds to nor breaks the week streak.
+  var frz = [], frzOpen = false;
+  function frzOn(k, i) { if (!frz.length) return false; var dk = iso(addDays(fromIso(k), i)); for (var f = 0; f < frz.length; f++) if (dk >= frz[f].from && dk <= frz[f].to) return true; return false; }
+  function jokOnly(k, i) { return !!jok[k + '|' + i]; }
+  function jokOn(k, i) { return !!jok[k + '|' + i] || frzOn(k, i); }
+  function jokPd(k) { var m = {}; for (var c = 0; c < 7; c++) if (jokOn(k, c)) m[planDay(k, c)] = 1; return m; }
+  function weekFrozen(k) { if (!frz.length) return false; var any = false; for (var c = 0; c < 7; c++) if (frzOn(k, c)) any = true; return any && weekInfo(k).total === 0; }
   function jokMonth(k, i) { return iso(addDays(fromIso(k), i)).slice(0, 7); }
   function jokUsed(mon) { return Object.keys(jok).filter(function (key) { var p = key.split('|'); return jokMonth(p[0], +p[1]) === mon; }).length; }
   function strGoal(k) {
     var n = k >= THU_FROM ? 4 : 3;
-    for (var c = 0; c < 7; c++) if (jok[k + '|' + c]) n--;
+    for (var c = 0; c < 7; c++) if (jokOn(k, c) && isTrain(planDay(k, c), k) && coreMap()[planDay(k, c)]) n--;
     return Math.max(1, n);
   }
   function jokElig(k, i) {
@@ -2135,20 +2159,21 @@ body::after { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-ev
       var bacts = all.filter(function (a) { return isBonus(a); });
       var n = acts.filter(function (a) { return dn[a.id]; }).length;
       var bdone = bacts.filter(function (a) { return dn[a.id]; }).length;
+      var isFrz = frzOn(k, i);
       var type = jokOn(k, i) ? 'jok' : acts.length ? 'str' : bacts.length ? 'bon' : 'rst';
       var pct = acts.length ? Math.round(n / acts.length * 100) : bacts.length ? Math.round(bdone / bacts.length * 100) : 0;
       var pd = planDay(k, i), isToday = iso(d) === iso(now);
       var mainRow = (acts.length ? acts : bacts).filter(function (a) { return a.cat !== 'mob'; })[0];
-      var title = type === 'jok' ? 'Joker day' : type === 'str' ? (PLANTITLE[pd] || 'Strength') : type === 'bon' ? (BONUSTITLE[pd] && bacts.some(function (a) { return a.cat === 'str'; }) ? BONUSTITLE[pd] : mainRow ? mainRow.name : 'Stretching') : 'Rest day';
+      var title = type === 'jok' ? (isFrz ? 'Frozen' : 'Joker day') : type === 'str' ? (PLANTITLE[pd] || 'Strength') : type === 'bon' ? (BONUSTITLE[pd] && bacts.some(function (a) { return a.cat === 'str'; }) ? BONUSTITLE[pd] : mainRow ? mainRow.name : 'Stretching') : 'Rest day';
       var mins = 0;
       if (acts.length) acts.forEach(function (a) { mins += a.min | 0; });
       else { var mc = bacts.filter(function (a) { return a.cat === 'car'; })[0]; if (mc) mins = mc.min | 0; else bacts.forEach(function (a) { mins += a.min | 0; }); }
       var am = type === 'str' && typeof actMin === 'function' ? actMin(k, i) : null;
       var minTxt = type === 'jok' ? 'Streak safe' : type === 'rst' ? 'Recover' : (am != null ? am + ' min done' : mins + ' min');
       var label = fmtDay.format(d) + ', ' + (type === 'jok' ? 'joker day, streak safe' : acts.length ? n + ' of ' + acts.length + ' done' : bacts.length ? 'bonus day, ' + bdone + ' of ' + bacts.length + ' done' : 'nothing planned');
-      html += '<button type="button" class="daybtn wcard ' + type + (isToday ? ' today' : '') + (pct >= 100 ? ' full' : '') +
+      html += '<button type="button" class="daybtn wcard ' + type + (isFrz ? ' frz' : '') + (isToday ? ' today' : '') + (pct >= 100 ? ' full' : '') +
         '" data-act="day" data-i="' + i + '" aria-pressed="' + (i === dayIdx) + '" aria-label="' + esc(label) + '">' +
-        '<span class="wct"><b>' + DL[i] + ' ' + d.getDate() + '</b><span>' + (type === 'jok' ? 'Joker' : type === 'str' ? 'Strength' : type === 'bon' ? 'Bonus' : 'Rest') + '</span></span>' +
+        '<span class="wct"><b>' + DL[i] + ' ' + d.getDate() + '</b><span>' + (type === 'jok' ? (isFrz ? 'Freeze' : 'Joker') : type === 'str' ? 'Strength' : type === 'bon' ? 'Bonus' : 'Rest') + '</span></span>' +
         '<span class="wcb"><span class="wcn">' + esc(title) + '</span><span class="wcm">' + minTxt + (isToday ? ' · today' : '') + '</span>' +
         '<span class="dbar"><i style="width:' + pct + '%"></i></span></span></button>';
     }
@@ -2263,7 +2288,8 @@ body::after { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-ev
     }
     // Joker control for this day.
     var jm = jokMonth(k, dayIdx), jl = Math.max(0, JOK_MAX - jokUsed(jm)), MN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+jm.slice(5, 7) - 1];
-    if (jokOn(k, dayIdx)) {
+    if (frzOn(k, dayIdx)) {
+    } else if (jokOnly(k, dayIdx)) {
       h = '<button type="button" class="ghost jokbtn on" data-act="jokundo">Undo joker</button>' + h;
     } else if (jokElig(k, dayIdx) && !swapOpen) {
       h = (jl ? '<button type="button" class="ghost jokbtn" data-act="jokuse">' + JOKER + 'Use a joker <span>' + jl + ' of ' + JOK_MAX + ' left in ' + MN + '</span></button>'
@@ -2271,6 +2297,7 @@ body::after { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-ev
     }
     box.innerHTML = h;
   }
+  var SNOW = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7"/><path d="M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5M3.6 10.2 7 9.3 6.1 5.9M20.4 13.8 17 14.7l.9 3.4M3.6 13.8 7 14.7l-.9 3.4M20.4 10.2 17 9.3l.9-3.4"/></g></svg>';
   var JOKER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z"/></svg>';
 
   function renderList() {
@@ -2284,8 +2311,8 @@ body::after { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-ev
     var total = acts.reduce(function (s, a) { return s + (a.min || 0); }, 0);
     var bn = bonusActs.filter(function (a) { return dn[a.id]; }).length;
     var trec = tm[iso(weekStart) + '|' + dayIdx];
-    var isJok = jokOn(iso(weekStart), dayIdx);
-    el.daysub.textContent = isJok ? 'Joker day · this session is skipped, streaks and stars are safe' : acts.length
+    var isFrzD = frzOn(iso(weekStart), dayIdx), isJok = !isFrzD && jokOnly(iso(weekStart), dayIdx);
+    el.daysub.textContent = isFrzD ? 'Streak freeze · nothing is due, streaks and stars are safe' : isJok ? 'Joker day · this session is skipped, streaks and stars are safe' : acts.length
       ? n + ' of ' + acts.length + ' done' + (trec ? ' · ' + hm(trec.m) + ' actual' + (total ? ', ' + total + ' min planned' : '') : total ? ' · about ' + total + ' min' : '')
       : bonusActs.length ? 'Bonus day · optional · ' + bn + ' of ' + bonusActs.length + ' done' + (trec ? ' · ' + hm(trec.m) + ' actual' : '') : 'Rest day';
     renderSwap();
@@ -2324,6 +2351,7 @@ body::after { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-ev
           '</li>';
       }).join('');
     }
+    if (isFrzD) el.list.insertAdjacentHTML('afterbegin', '<li class="jokban frzban">' + SNOW + '<div><b>Streak freeze</b><span>Enjoy the break. Nothing is due on frozen days, and your streaks, perfect weeks and stars are kept. If you train anyway, tick it off for your own log. Change the dates in Settings.</span></div></li>');
     el.editbtn.setAttribute('aria-pressed', String(editing));
     el.editbtn.textContent = editing ? 'Done' : 'Edit plan';
     el.editextra.hidden = !editing;
@@ -2448,10 +2476,12 @@ body::after { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-ev
   function streaks() {
     var keys = allWeeks(), run = 0, max = 0, i = keys.length - 1, cur = 0;
     keys.forEach(function (k) {
+      if (weekFrozen(k)) return;
       if (weekInfo(k).full) { run++; if (run > max) max = run; } else run = 0;
     });
-    if (!weekInfo(keys[i]).full) i--;
-    while (i >= 0 && weekInfo(keys[i]).full) { cur++; i--; }
+    while (i >= 0 && weekFrozen(keys[i])) i--;
+    if (i >= 0 && !weekInfo(keys[i]).full) i--;
+    while (i >= 0 && (weekFrozen(keys[i]) || weekInfo(keys[i]).full)) { if (!weekFrozen(keys[i])) cur++; i--; }
     return { cur: cur, max: max };
   }
 
@@ -2923,6 +2953,16 @@ body::after { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-ev
       '<p class="fine">Average pace ' + f1(Math.max(0, avg)) + ' kg per week (' + (Math.round(pacePct * 100) / 100) + '% of body weight). Weight loss is not a straight line: the first weeks drop faster (about ' + f1(Math.max(0, rate1)) + ' kg a week, partly water) and it eases to about ' + f1(Math.max(0, rateEnd)) + ' kg a week near the goal. ' +
       (pacePct > 1 ? 'The average is faster than the 0.5 to 1% per week usually advised. Choose a longer time to protect muscle.' :
         'That is a slow, steady pace. Studies on athletes found a slower loss rate kept more lean mass than a fast one, and recomposition works best with a small deficit, enough protein and progressive lifting.') + '</p></div>';
+    var frzList = frz.slice().sort(function (a, b) { return a.from < b.from ? -1 : 1; }).map(function (f) {
+      var a = fromIso(f.from), b = fromIso(f.to), n = Math.round((b - a) / 864e5) + 1, past = f.to < iso(now), live = f.from <= iso(now) && f.to >= iso(now);
+      return '<li class="frzrow' + (past ? ' past' : '') + '">' + SNOW + '<span><b>' + dm(a) + (f.to !== f.from ? ' – ' + dm(b) : '') + '</b><em>' + n + (n === 1 ? ' day' : ' days') + (live ? ' · on now' : past ? ' · done' : '') + '</em></span>' +
+        '<button type="button" class="ghost" data-act="frzdel" data-id="' + esc(f.from + '|' + f.to) + '" aria-label="Remove freeze ' + esc(dm(a) + ' to ' + dm(b)) + '">Remove</button></li>';
+    }).join('');
+    html += '<div><h3>Streak freeze</h3><p class="fine">Going on holiday or can\'t get to a gym? Freeze those days. Nothing is due while frozen: your week streak, perfect weeks, session streak and stars are kept, and a fully frozen week is simply skipped. Frozen days earn nothing, and nutrition doesn\'t count on them.</p>' +
+      (frzOpen ? '<div class="bform frzform"><label for="frzfrom">From<input id="frzfrom" type="date" value="' + iso(now) + '"></label><label for="frzto">To<input id="frzto" type="date" value="' + iso(addDays(now, 6)) + '"></label></div>' +
+        '<div class="frzbtns"><button type="button" class="primary" data-act="frzsave">Freeze these days</button><button type="button" class="ghost" data-act="frzcancel">Cancel</button></div>'
+        : '<button type="button" class="primary frzadd" data-act="frzopen">' + SNOW + 'Add a streak freeze</button>') +
+      (frzList ? '<ul class="frzlist">' + frzList + '</ul>' : '') + '</div>';
     html += '<div><h3>Strength level</h3><div class="seg" role="group" aria-label="Strength level">' + lv + '</div>' +
       '<p class="fine">Suggested weights start from your body weight and strength level, then adjust to what you actually lift.</p></div>';
     var fxLive = true;
@@ -3569,7 +3609,7 @@ body::after { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-ev
       return '<button type="button" data-act="nday" data-i="' + i + '" aria-pressed="' + (i === nutDay) + '">' + n + (isTrain(planDay(iso(todayMon), i), iso(todayMon)) && !jokOn(iso(todayMon), i) ? ' •' : '') + '</button>';
     }).join('') + '</div>';
     var html = '<div>' + chips +
-      '<p class="line"><b>' + (train ? 'Lifting day' : jokOn(iso(todayMon), nutDay) ? 'Joker day' : 'Rest or cardio day') + '</b>: ' +
+      '<p class="line"><b>' + (train ? 'Lifting day' : jokOn(iso(todayMon), nutDay) ? (frzOn(iso(todayMon), nutDay) ? 'Frozen day' : 'Joker day') : 'Rest or cardio day') + '</b>: ' +
       (train ? T.kcal + ' kcal, 200 more than on rest days. Eat your carbs around the session.' : T.kcal + ' kcal, protein stays high.') + '</p>' +
       bar(ea.kcal, T.kcal, 'Calories') + bar(ea.p, T.p, 'Protein') +
       '<p class="fine">Left today: ' + Math.max(0, T.kcal - ea.kcal) + ' kcal and ' + Math.max(0, T.p - ea.p) + ' g protein.</p><p class="fine">Daily target: ' + T.kcal + ' kcal, ' + T.p + ' g protein, about ' + T.c + ' g carbs and ' + T.f + ' g fat. So far: ' + ea.c + ' g carbs and ' + ea.f + ' g fat.</p></div>';
@@ -3649,7 +3689,7 @@ body::after { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-ev
       }
       if (td.lifts >= 2) strDays++;
       if (td.base > 0) actDays++;
-      if (i <= lastDay) { nn++; ns += nd ? nd.score : 0; }
+      if (i <= lastDay && !frzOn(k, i)) { nn++; ns += nd ? nd.score : 0; }
       days.push({ t: td, n: nd });
     }
     var trainFrac = plannedMin ? Math.min(1, baseMin / plannedMin) : 0;
@@ -3802,7 +3842,7 @@ body::after { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-ev
     Object.keys(done).forEach(function (k) { if (k < START) return; var w = weekScore(k); allMin += w.minutes; allDays += w.actDays; allBonus += w.bDays; });
     function ratingCard(label, w, note, pending) {
       if (pending) return '<div class="eqcard"><p class="fine" style="margin:0 0 4px">' + label + '</p><p class="line" style="margin:0">' + pending + '</p></div>';
-      return '<div class="eqcard"><p class="fine" style="margin:0 0 4px">' + label + '</p>' + starsHtml(w.stars) + ' <b>' + STAR_TXT[w.stars] + '</b>' +
+      return '<div class="eqcard"><p class="fine" style="margin:0 0 4px">' + label + '</p>' + (weekFrozen(w.k) ? '<b class="frztag">' + SNOW + 'Frozen week</b>' : starsHtml(w.stars) + ' <b>' + STAR_TXT[w.stars] + '</b>') +
         '<div class="rows" style="margin-top:8px">' +
         '<div class="r"><span>Training (60%)</span><b>' + Math.round(w.train * 100) + '%</b></div>' +
         '<div class="r"><span>Nutrition (40%)</span><b>' + (w.nutriOn ? Math.round(w.nutr * 100) + '%' : 'not logged yet') + '</b></div>' +
@@ -3854,7 +3894,7 @@ body::after { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-ev
   var cloudFailed = false;
   var saving = false, dirty = false, saveTimer = null;
 
-  function serialize() { return { v: 10, pv: 14, jok: jok, swp: swp, cel: cel, tm: tm, tma: tmA, seen: seen, startKg: startKg, startFat: startFat, plan: plan, done: done, logs: logs, recs: recs, level: level, body: bodyKg, weigh: weigh, goalKg: goalKg, goalMonths: goalMonths, nutri: nutriSerialize() }; }
+  function serialize() { return { v: 10, pv: 14, jok: jok, frz: frz, swp: swp, cel: cel, tm: tm, tma: tmA, seen: seen, startKg: startKg, startFat: startFat, plan: plan, done: done, logs: logs, recs: recs, level: level, body: bodyKg, weigh: weigh, goalKg: goalKg, goalMonths: goalMonths, nutri: nutriSerialize() }; }
   function apply(data) {
     coreCache = null;
     if (!data || typeof data !== 'object') return;
@@ -3867,6 +3907,7 @@ body::after { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-ev
     if (data.recs && typeof data.recs === 'object') recs = data.recs;
     cel = data.cel && typeof data.cel === 'object' ? data.cel : {};
     jok = {};
+    frz = Array.isArray(data.frz) ? data.frz.filter(function (f) { return f && /^\d{4}-\d{2}-\d{2}$/.test(f.from) && /^\d{4}-\d{2}-\d{2}$/.test(f.to) && f.to >= f.from; }).slice(0, 30).map(function (f) { return { from: f.from, to: f.to }; }) : [];
     if (data.jok && typeof data.jok === 'object') Object.keys(data.jok).forEach(function (key) { if (/^\d{4}-\d{2}-\d{2}\|[0-6]$/.test(key) && data.jok[key]) jok[key] = 1; });
     tm = {}; tmA = null;
     if (data.tm && typeof data.tm === 'object') Object.keys(data.tm).forEach(function (key) {
@@ -4464,7 +4505,7 @@ body::after { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-ev
   /* ---------- actions ---------- */
   function toggle(id) {
     var k = iso(weekStart);
-    if (jokOn(k, dayIdx)) { delete jok[k + '|' + dayIdx]; toast('Joker back in your pool. Good on ya for training anyway.'); }
+    if (jokOnly(k, dayIdx)) { delete jok[k + '|' + dayIdx]; toast('Joker back in your pool. Good on ya for training anyway.'); }
     done[k] = done[k] || {};
     var a = plan.filter(function (x) { return x.id === id; })[0];
     var was = !!done[k][id];
@@ -4507,6 +4548,24 @@ body::after { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-ev
         jok[jk + '|' + dayIdx] = 1; save(); render();
         toast('Joker used. ' + Math.max(0, JOK_MAX - jokUsed(jokMonth(jk, dayIdx))) + ' left this month. Rest up.');
       }
+    }
+    else if (act === 'frzopen') { frzOpen = true; renderSettings(); }
+    else if (act === 'frzcancel') { frzOpen = false; renderSettings(); }
+    else if (act === 'frzsave') {
+      var ff = (document.getElementById('frzfrom') || {}).value, ft = (document.getElementById('frzto') || {}).value;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(ff) || !/^\d{4}-\d{2}-\d{2}$/.test(ft)) { toast('Pick a start and an end date.'); }
+      else if (ft < ff) { toast('The end date is before the start date.'); }
+      else if ((fromIso(ft) - fromIso(ff)) / 864e5 > 92) { toast('A freeze can be up to 3 months long.'); }
+      else if (ff < START) { toast('A freeze can start from ' + dm(fromIso(START)) + ' on.'); }
+      else {
+        frz.push({ from: ff, to: ft }); frzOpen = false; save(); render();
+        var nd = Math.round((fromIso(ft) - fromIso(ff)) / 864e5) + 1;
+        toast('Frozen: ' + dm(fromIso(ff)) + (ft !== ff ? ' – ' + dm(fromIso(ft)) : '') + ' (' + nd + (nd === 1 ? ' day' : ' days') + '). Your streaks are safe.');
+      }
+    }
+    else if (act === 'frzdel') {
+      var fp = (t.getAttribute('data-id') || '').split('|');
+      frz = frz.filter(function (f) { return !(f.from === fp[0] && f.to === fp[1]); }); save(); render(); toast('Freeze removed.');
     }
     else if (act === 'jokundo') { delete jok[iso(weekStart) + '|' + dayIdx]; save(); render(); toast('Joker back in your pool.'); }
     else if (act === 'tmstart') tmStart();
