@@ -996,6 +996,17 @@ body::after { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-ev
 /* Carousel edges: a soft mask fades the cards at the back out towards the sides, so their corners never show hard. */
 .fl .lane { -webkit-mask-image: linear-gradient(90deg, transparent 0, transparent 3%, rgba(0,0,0,.25) 12%, rgba(0,0,0,.7) 22%, #000 31%, #000 69%, rgba(0,0,0,.7) 78%, rgba(0,0,0,.25) 88%, transparent 97%, transparent 100%);
   mask-image: linear-gradient(90deg, transparent 0, transparent 3%, rgba(0,0,0,.25) 12%, rgba(0,0,0,.7) 22%, #000 31%, #000 69%, rgba(0,0,0,.7) 78%, rgba(0,0,0,.25) 88%, transparent 97%, transparent 100%); }
+
+/* Workout week lane: the same depth carousel as the Nutrition rows. */
+#strip { perspective: 900px; scroll-snap-type: x mandatory; padding: 16px calc(50% - 64px) 20px !important; margin: 0 -18px !important; gap: 0 !important; transform: translateZ(0);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, transparent 3%, rgba(0,0,0,.25) 12%, rgba(0,0,0,.7) 22%, #000 31%, #000 69%, rgba(0,0,0,.7) 78%, rgba(0,0,0,.25) 88%, transparent 97%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, transparent 3%, rgba(0,0,0,.25) 12%, rgba(0,0,0,.7) 22%, #000 31%, #000 69%, rgba(0,0,0,.7) 78%, rgba(0,0,0,.25) 88%, transparent 97%, transparent 100%); }
+#strip .daybtn.wcard { flex: 0 0 128px !important; scroll-snap-align: center !important; margin: 0 -8px; transform-origin: center center; transition: box-shadow .2s ease, border-color .2s ease !important;
+  will-change: transform, opacity; -webkit-backface-visibility: hidden; backface-visibility: hidden; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: #fff !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #strip .daybtn.wcard { background: #1D2240 !important; } }
+:root[data-theme="dark"] #strip .daybtn.wcard { background: #1D2240 !important; }
+#strip .daybtn.wcard.ctr { box-shadow: 0 16px 34px rgba(21, 26, 51, .22) !important; }
+#strip .daybtn.wcard[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--wm), 0 16px 34px rgba(238, 42, 98, .25) !important; }
 </style>
 </head>
 <body>
@@ -2189,8 +2200,9 @@ body::after { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-ev
   function stripReveal() {
     var st = el.strip, sel = st && st.querySelector('[aria-pressed="true"]');
     if (!sel || !st.clientWidth) return;
-    var sr = st.getBoundingClientRect(), r = sel.getBoundingClientRect();
-    if (r.left < sr.left + 4 || r.right > sr.right - 4) st.scrollLeft += (r.left + r.width / 2) - (sr.left + sr.width / 2);
+    // The week lane is a depth carousel: the selected day sits in the middle.
+    st.scrollLeft = sel.offsetLeft - (st.clientWidth - sel.offsetWidth) / 2;
+    if (window.jymDepth) window.jymDepth(st);
   }
 
   function renderTargets() {
@@ -5091,7 +5103,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
   var SAVED = {};
   function depth(lane) {
     // Positions come from the layout (offsetLeft), never from the transformed boxes, so the cards do not feed back on themselves.
-    var cards = lane._cards || (lane._cards = lane.querySelectorAll('.dc'));
+    var cards = lane._cards || (lane._cards = lane.querySelectorAll(lane.id === 'strip' ? '.daybtn' : '.dc'));
     if (!cards.length || !lane.clientWidth) return;
     if (!lane._pos) lane._pos = Array.prototype.map.call(cards, function (c) { return [c.offsetLeft + c.offsetWidth / 2, c.offsetWidth]; });
     var cx = lane.scrollLeft + lane.clientWidth / 2, best = 0, bd = 1e9;
@@ -5105,8 +5117,8 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     if (lane._best !== best) {
       if (lane._best != null && cards[lane._best]) cards[lane._best].classList.remove('ctr');
       cards[best].classList.add('ctr');
-      lane._best = best; if (lane.parentNode.className) SAVED[lane.parentNode.className] = best;
-      var dots = lane.parentNode.querySelector('.dots');
+      lane._best = best; if (lane.id !== 'strip' && lane.parentNode.className) SAVED[lane.parentNode.className] = best;
+      var dots = lane.id === 'strip' ? null : lane.parentNode.querySelector('.dots');
       if (dots) for (var j = 0; j < dots.children.length; j++) dots.children[j].classList.toggle('on', j === best);
     }
   }
@@ -5133,13 +5145,26 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
       depth(l);
     });
   }
+  function setupStrip() {
+    var st = document.getElementById('strip'); if (!st) return;
+    var cards = st.querySelectorAll('.daybtn');
+    if (st._cards !== cards || st._n !== cards.length) { st._cards = cards; st._n = cards.length; st._pos = null; st._best = null; for (var k = 0; k < cards.length; k++) cards[k].classList.remove('ctr'); }
+    if (!st.dataset.dp) {
+      st.dataset.dp = '1'; var raf = 0;
+      st.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(function () { raf = 0; depth(st); }); }, { passive: true });
+    }
+    depth(st);
+  }
+  window.jymDepth = function (st) { st._cards = st.querySelectorAll('.daybtn'); st._n = st._cards.length; st._pos = null; st._best = null; depth(st); };
   var pend = 0;
-  function later() { if (!pend) pend = setTimeout(function () { pend = 0; setup(); }, 40); }
+  function later() { if (!pend) pend = setTimeout(function () { pend = 0; setup(); setupStrip(); }, 40); }
+  var sh = document.getElementById('strip'); if (sh) new MutationObserver(function () { later(); }).observe(sh, { childList: true });
   var host = document.getElementById('nutrition') || document.body;
   new MutationObserver(function (m) { for (var i = 0; i < m.length; i++) if (!(m[i].target.classList && m[i].target.classList.contains('dots'))) { later(); return; } }).observe(host, { childList: true, subtree: true });
-  window.addEventListener('resize', function () { document.querySelectorAll('.fl .lane').forEach(function (l) { l._pos = null; }); later(); });
+  window.addEventListener('resize', function () { document.querySelectorAll('.fl .lane, #strip').forEach(function (l) { l._pos = null; }); later(); });
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#tab-nutrition')) setTimeout(setup, 60); });
-  setTimeout(setup, 300);
+  setTimeout(function () { setup(); setupStrip(); var st = document.getElementById('strip'), sel = st && st.querySelector('[aria-pressed="true"]'); if (sel) { st.scrollLeft = sel.offsetLeft - (st.clientWidth - sel.offsetWidth) / 2; depth(st); } }, 300);
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#tab-workout')) setTimeout(function () { var st = document.getElementById('strip'), sel = st && st.querySelector('[aria-pressed="true"]'); if (sel && st.clientWidth) { st.scrollLeft = sel.offsetLeft - (st.clientWidth - sel.offsetWidth) / 2; st._pos = null; depth(st); } }, 60); });
 })();
 </script></body>
 </html>
